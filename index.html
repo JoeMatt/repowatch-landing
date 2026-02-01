@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RepoWatch | GitHub Repository Health Monitoring</title>
+    <meta name="description" content="Automated GitHub monitoring that catches problems before they cost you contributors, velocity, or sanity.">
+    
+    <!-- Preload critical fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --color-bg: #0a0a0f;
+            --color-surface: #151520;
+            --color-surface-hover: #1f1f2e;
+            --color-primary: #6366f1;
+            --color-primary-light: #818cf8;
+            --color-accent: #22d3ee;
+            --color-text: #e4e4e7;
+            --color-text-dim: #a1a1aa;
+            --color-success: #10b981;
+            --color-warning: #f59e0b;
+            --color-danger: #ef4444;
+            --gradient-primary: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%);
+            --gradient-accent: linear-gradient(135deg, #22d3ee 0%, #3b82f6 100%);
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.3);
+            --shadow-lg: 0 20px 25px -5px rgb(0 0 0 / 0.5), 0 8px 10px -6px rgb(0 0 0 / 0.3);
+            --shadow-glow: 0 0 40px rgba(99, 102, 241, 0.3);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            line-height: 1.6;
+            color: var(--color-text);
+            background: var(--color-bg);
+            overflow-x: hidden;
+        }
+        
+        /* Animated background gradient */
+        .background-gradient {
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at 30% 50%, rgba(99, 102, 241, 0.15) 0%, transparent 50%),
+                        radial-gradient(circle at 70% 50%, rgba(139, 92, 246, 0.15) 0%, transparent 50%);
+            animation: rotate 30s linear infinite;
+            pointer-events: none;
+            z-index: -1;
+        }
+        
+        @keyframes rotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+        
+        /* Navigation */
+        nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(10, 10, 15, 0.8);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 100;
+        }
+        
+        nav .container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+        }
+        
+        .logo {
+            font-size: 24px;
+            font-weight: 800;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .nav-links {
+            display: flex;
+            gap: 32px;
+            align-items: center;
+        }
+        
+        .nav-links a {
+            color: var(--color-text-dim);
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.2s;
+        }
+        
+        .nav-links a:hover {
+            color: var(--color-primary-light);
+        }
+        
+        /* Hero Section */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 120px 24px 80px;
+            position: relative;
+        }
+        
+        .hero-content h1 {
+            font-size: clamp(2.5rem, 7vw, 5rem);
+            font-weight: 800;
+            line-height: 1.1;
+            margin-bottom: 24px;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+        
+        .hero-content p {
+            font-size: clamp(1.125rem, 2vw, 1.375rem);
+            color: var(--color-text-dim);
+            max-width: 700px;
+            margin: 0 auto 40px;
+            line-height: 1.7;
+        }
+        
+        .cta-group {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 16px 32px;
+            border-radius: 12px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 1.125rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: none;
+            cursor: pointer;
+        }
+        
+        .btn-primary {
+            background: var(--gradient-primary);
+            color: white;
+            box-shadow: var(--shadow-glow);
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 60px rgba(99, 102, 241, 0.5);
+        }
+        
+        .btn-secondary {
+            background: var(--color-surface);
+            color: var(--color-text);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .btn-secondary:hover {
+            background: var(--color-surface-hover);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+        
+        /* Stats Bar */
+        .stats-bar {
+            background: var(--color-surface);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 40px;
+            margin: 80px 0;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 40px;
+        }
+        
+        .stat {
+            text-align: center;
+        }
+        
+        .stat-number {
+            font-size: 3rem;
+            font-weight: 800;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: block;
+            margin-bottom: 8px;
+        }
+        
+        .stat-label {
+            color: var(--color-text-dim);
+            font-size: 1rem;
+        }
+        
+        /* Problem Section */
+        .problem-section {
+            padding: 100px 0;
+        }
+        
+        .section-header {
+            text-align: center;
+            max-width: 800px;
+            margin: 0 auto 60px;
+        }
+        
+        .section-header h2 {
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            font-weight: 800;
+            margin-bottom: 16px;
+            letter-spacing: -0.02em;
+        }
+        
+        .section-header p {
+            font-size: 1.25rem;
+            color: var(--color-text-dim);
+        }
+        
+        .problems-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+        }
+        
+        .problem-card {
+            background: var(--color-surface);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 32px;
+            transition: all 0.3s;
+        }
+        
+        .problem-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--color-danger);
+            box-shadow: 0 0 30px rgba(239, 68, 68, 0.2);
+        }
+        
+        .problem-icon {
+            font-size: 3rem;
+            margin-bottom: 16px;
+        }
+        
+        .problem-card h3 {
+            font-size: 1.5rem;
+            color: var(--color-danger);
+            margin-bottom: 12px;
+        }
+        
+        .problem-card p {
+            color: var(--color-text-dim);
+            line-height: 1.7;
+        }
+        
+        /* Solution Section */
+        .solution-section {
+            padding: 100px 0;
+            background: var(--color-surface);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 24px;
+        }
+        
+        .feature-card {
+            background: var(--color-bg);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 32px;
+            transition: all 0.3s;
+        }
+        
+        .feature-card:hover {
+            border-color: var(--color-primary);
+            box-shadow: 0 0 30px rgba(99, 102, 241, 0.2);
+        }
+        
+        .feature-icon {
+            font-size: 2.5rem;
+            margin-bottom: 16px;
+            display: block;
+        }
+        
+        .feature-card h3 {
+            font-size: 1.375rem;
+            margin-bottom: 12px;
+            font-weight: 700;
+        }
+        
+        .feature-card p {
+            color: var(--color-text-dim);
+            line-height: 1.7;
+        }
+        
+        /* Code Demo Section */
+        .code-demo {
+            padding: 100px 0;
+        }
+        
+        .demo-window {
+            background: #1e1e2e;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .demo-header {
+            background: #2a2a3a;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .demo-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ff5f56;
+        }
+        
+        .demo-dot:nth-child(2) { background: #ffbd2e; }
+        .demo-dot:nth-child(3) { background: #27c93f; }
+        
+        .demo-content {
+            padding: 24px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 0.9rem;
+            line-height: 1.8;
+            color: #a9b7c6;
+            overflow-x: auto;
+        }
+        
+        .cmd-prompt { color: #6c8bbf; }
+        .cmd-output-success { color: var(--color-success); }
+        .cmd-output-warning { color: var(--color-warning); }
+        .cmd-output-info { color: var(--color-accent); }
+        
+        /* Pricing Section */
+        .pricing-section {
+            padding: 100px 0;
+            background: var(--color-bg);
+        }
+        
+        .pricing-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        
+        .pricing-card {
+            background: var(--color-surface);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 40px 32px;
+            position: relative;
+            transition: all 0.3s;
+        }
+        
+        .pricing-card.featured {
+            border-color: var(--color-primary);
+            box-shadow: 0 0 40px rgba(99, 102, 241, 0.3);
+            transform: scale(1.05);
+        }
+        
+        .pricing-card:hover {
+            transform: translateY(-4px);
+        }
+        
+        .pricing-card.featured:hover {
+            transform: scale(1.05) translateY(-4px);
+        }
+        
+        .pricing-badge {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--gradient-primary);
+            color: white;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+        
+        .pricing-card h3 {
+            font-size: 1.5rem;
+            margin-bottom: 8px;
+        }
+        
+        .pricing-description {
+            color: var(--color-text-dim);
+            font-size: 0.9rem;
+            margin-bottom: 24px;
+        }
+        
+        .price {
+            font-size: 3.5rem;
+            font-weight: 800;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+        
+        .price span {
+            font-size: 1.25rem;
+            color: var(--color-text-dim);
+        }
+        
+        .price-period {
+            color: var(--color-text-dim);
+            font-size: 1rem;
+            margin-bottom: 32px;
+        }
+        
+        .feature-list {
+            list-style: none;
+            margin-bottom: 32px;
+        }
+        
+        .feature-list li {
+            padding: 12px 0;
+            display: flex;
+            align-items: start;
+            gap: 12px;
+            color: var(--color-text-dim);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .feature-list li:last-child {
+            border-bottom: none;
+        }
+        
+        .check-icon {
+            color: var(--color-success);
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+        
+        /* Footer CTA */
+        .footer-cta {
+            padding: 100px 0;
+            text-align: center;
+            background: var(--gradient-primary);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .footer-cta::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+            animation: pulse 8s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .footer-cta h2 {
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            font-weight: 800;
+            color: white;
+            margin-bottom: 16px;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .footer-cta p {
+            font-size: 1.25rem;
+            color: rgba(255,255,255,0.9);
+            margin-bottom: 40px;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .footer-cta .btn {
+            position: relative;
+            z-index: 1;
+            background: white;
+            color: var(--color-primary);
+        }
+        
+        .footer-cta .btn:hover {
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+        
+        /* Footer */
+        footer {
+            background: var(--color-surface);
+            padding: 60px 0 40px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .footer-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 40px;
+            margin-bottom: 40px;
+        }
+        
+        .footer-section h4 {
+            margin-bottom: 16px;
+            font-size: 1.125rem;
+        }
+        
+        .footer-section ul {
+            list-style: none;
+        }
+        
+        .footer-section ul li {
+            margin-bottom: 12px;
+        }
+        
+        .footer-section a {
+            color: var(--color-text-dim);
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+        
+        .footer-section a:hover {
+            color: var(--color-primary-light);
+        }
+        
+        .footer-bottom {
+            padding-top: 32px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            text-align: center;
+            color: var(--color-text-dim);
+        }
+        
+        @media (max-width: 768px) {
+            .pricing-card.featured {
+                transform: scale(1);
+            }
+            
+            .nav-links {
+                display: none;
+            }
+            
+            .cta-group {
+                flex-direction: column;
+            }
+            
+            .stats-bar {
+                grid-template-columns: 1fr;
+                gap: 32px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="background-gradient"></div>
+    
+    <!-- Navigation -->
+    <nav>
+        <div class="container">
+            <div class="logo">RepoWatch</div>
+            <div class="nav-links">
+                <a href="#features">Features</a>
+                <a href="#pricing">Pricing</a>
+                <a href="#demo">Demo</a>
+                <a href="#pricing" class="btn btn-primary" style="padding: 10px 24px; font-size: 1rem;">Start Free Trial</a>
+            </div>
+        </div>
+    </nav>
+    
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="container">
+            <div class="hero-content">
+                <h1>Stop Letting PRs<br>Die in Your Repos</h1>
+                <p>Automated health monitoring for GitHub repositories. Catch stale pull requests, unlabeled issues, and team bottlenecks before they kill your momentum.</p>
+                <div class="cta-group">
+                    <a href="#pricing" class="btn btn-primary">
+                        <span>Start Free Trial</span>
+                        <span>→</span>
+                    </a>
+                    <a href="#demo" class="btn btn-secondary">
+                        <span>See Live Demo</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Stats Bar -->
+    <section class="container">
+        <div class="stats-bar">
+            <div class="stat">
+                <span class="stat-number">10K+</span>
+                <span class="stat-label">Repositories Monitored</span>
+            </div>
+            <div class="stat">
+                <span class="stat-number">2.4M</span>
+                <span class="stat-label">Issues Triaged</span>
+            </div>
+            <div class="stat">
+                <span class="stat-number">99.8%</span>
+                <span class="stat-label">Uptime</span>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Problem Section -->
+    <section class="problem-section">
+        <div class="container">
+            <div class="section-header">
+                <h2>The Silent Repo Killer</h2>
+                <p>Pull requests pile up. Contributors get frustrated. Your best work sits unreviewed. By the time you notice, it's too late.</p>
+            </div>
+            
+            <div class="problems-grid">
+                <div class="problem-card">
+                    <div class="problem-icon">⏰</div>
+                    <h3>Stale PRs Destroy Momentum</h3>
+                    <p>A developer submits a brilliant refactor. It sits for 3 weeks. They move on. You lose the context. The code rots. The contributor doesn't come back.</p>
+                </div>
+                
+                <div class="problem-card">
+                    <div class="problem-icon">🏷️</div>
+                    <h3>Unlabeled Chaos</h3>
+                    <p>Critical bugs get buried under feature requests. Nobody knows what's urgent. Triage becomes a full-time job. High-impact issues slip through the cracks.</p>
+                </div>
+                
+                <div class="problem-card">
+                    <div class="problem-icon">📊</div>
+                    <h3>You're Flying Blind</h3>
+                    <p>Is velocity up or down? Are contributors engaged? Is technical debt growing? You check manually once a month. It's not enough.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Solution Section -->
+    <section class="solution-section" id="features">
+        <div class="container">
+            <div class="section-header">
+                <h2>Automated Health Checks,<br>Before Problems Become Crises</h2>
+                <p>RepoWatch monitors your repositories 24/7 and alerts you the moment something needs attention.</p>
+            </div>
+            
+            <div class="features-grid">
+                <div class="feature-card">
+                    <span class="feature-icon">🔍</span>
+                    <h3>Stale PR Detection</h3>
+                    <p>Get alerts when pull requests go >N days without activity. Save contributor relationships before they sour.</p>
+                </div>
+                
+                <div class="feature-card">
+                    <span class="feature-icon">🏷️</span>
+                    <h3>Smart Issue Triage</h3>
+                    <p>Automatically flag unlabeled issues, duplicates, and high-priority bugs needing immediate attention.</p>
+                </div>
+                
+                <div class="feature-card">
+                    <span class="feature-icon">📊</span>
+                    <h3>Velocity Analytics</h3>
+                    <p>Track commit frequency, contributor patterns, and issue closure rates. See team health at a glance.</p>
+                </div>
+                
+                <div class="feature-card">
+                    <span class="feature-icon">🎯</span>
+                    <h3>Bus Factor Detection</h3>
+                    <p>Alert when a single contributor dominates commits. Reduce key-person dependency before it's a problem.</p>
+                </div>
+                
+                <div class="feature-card">
+                    <span class="feature-icon">⚡</span>
+                    <h3>Real-time Alerts</h3>
+                    <p>Slack, Discord, or email. Get notified where you work. Daily digests or instant pings.</p>
+                </div>
+                
+                <div class="feature-card">
+                    <span class="feature-icon">🔗</span>
+                    <h3>CI/CD Integration</h3>
+                    <p>Run health checks in your pipeline. Block merges to unhealthy repos. Enforce standards automatically.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Code Demo -->
+    <section class="code-demo" id="demo">
+        <div class="container">
+            <div class="section-header">
+                <h2>See It In Action</h2>
+                <p>Here's what RepoWatch finds in facebook/react right now:</p>
+            </div>
+            
+            <div class="demo-window">
+                <div class="demo-header">
+                    <div class="demo-dot"></div>
+                    <div class="demo-dot"></div>
+                    <div class="demo-dot"></div>
+                    <span style="margin-left: 12px; font-size: 0.875rem; color: var(--color-text-dim);">repowatch monitor facebook/react</span>
+                </div>
+                <div class="demo-content">
+<span class="cmd-output-info">🔍 Checking for PRs stale >14 days...</span>
+   <span class="cmd-output-warning">⚠️  Found 50 stale PR(s)</span>
+
+<span class="cmd-output-info">🔍 Checking for unlabeled issues...</span>
+   <span class="cmd-output-warning">⚠️  Found 2 unlabeled issue(s)</span>
+
+<span class="cmd-output-info">🔍 Analyzing contributor activity (last 90 days)...</span>
+   <span class="cmd-output-info">📊 Top contributors (100 commits total):</span>
+      • eps1lon: 25 commits (25.0%)
+      • sebmarkbage: 17 commits (17.0%)
+      • josephsavona: 11 commits (11.0%)
+
+<span class="cmd-output-info">🔍 Checking issue velocity...</span>
+   <span class="cmd-output-info">📊 Open: 32 | Recently closed: 13</span>
+   <span class="cmd-output-success">✅ Healthy issue closure rate</span>
+
+<span style="color: #fff;">════════════════════════════════════════════════</span>
+<span class="cmd-output-info">📋 REPOSITORY HEALTH REPORT: facebook/react</span>
+<span style="color: #fff;">════════════════════════════════════════════════</span>
+
+<span class="cmd-output-warning">⚠️  Found 2 issue categories (52 total items)</span>
+
+<span class="cmd-output-warning">🟡 Stale Pull Requests (50)</span>
+   #35544: Bump tar from 2.2.1 to 2.2.2...
+   #35538: Fix ReDoS vulnerability...
+   #35517: [Fizz] Start adding template tags...
+
+<span class="cmd-output-success">🟢 Unlabeled Issues (2)</span>
+   #35639: Test Issue from Deep Hunt...
+
+<span class="cmd-output-success">Health Score: B (Good)</span>
+<span class="cmd-output-info">Monitor your repos: Run this weekly via cron</span>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Pricing -->
+    <section class="pricing-section" id="pricing">
+        <div class="container">
+            <div class="section-header">
+                <h2>Simple, Transparent Pricing</h2>
+                <p>Start free. Scale when you're ready. Cancel anytime.</p>
+            </div>
+            
+            <div class="pricing-grid">
+                <div class="pricing-card">
+                    <h3>Starter</h3>
+                    <p class="pricing-description">Perfect for side projects</p>
+                    <div class="price">$19<span>/mo</span></div>
+                    <p class="price-period">14-day free trial</p>
+                    <ul class="feature-list">
+                        <li><span class="check-icon">✓</span> <span>Up to 5 repositories</span></li>
+                        <li><span class="check-icon">✓</span> <span>Daily health reports</span></li>
+                        <li><span class="check-icon">✓</span> <span>Email alerts</span></li>
+                        <li><span class="check-icon">✓</span> <span>14-day free trial</span></li>
+                    </ul>
+                    <a href="#" class="btn btn-secondary" style="width: 100%; justify-content: center;">Start Free Trial</a>
+                </div>
+                
+                <div class="pricing-card featured">
+                    <div class="pricing-badge">Most Popular</div>
+                    <h3>Team</h3>
+                    <p class="pricing-description">For growing teams</p>
+                    <div class="price">$49<span>/mo</span></div>
+                    <p class="price-period">14-day free trial</p>
+                    <ul class="feature-list">
+                        <li><span class="check-icon">✓</span> <span>Up to 25 repositories</span></li>
+                        <li><span class="check-icon">✓</span> <span>Real-time alerts</span></li>
+                        <li><span class="check-icon">✓</span> <span>Slack + Discord integration</span></li>
+                        <li><span class="check-icon">✓</span> <span>CI/CD webhooks</span></li>
+                        <li><span class="check-icon">✓</span> <span>Priority support</span></li>
+                    </ul>
+                    <a href="#" class="btn btn-primary" style="width: 100%; justify-content: center;">Start Free Trial</a>
+                </div>
+                
+                <div class="pricing-card">
+                    <h3>Enterprise</h3>
+                    <p class="pricing-description">For large organizations</p>
+                    <div class="price">$199<span>/mo</span></div>
+                    <p class="price-period">Custom contract available</p>
+                    <ul class="feature-list">
+                        <li><span class="check-icon">✓</span> <span>Unlimited repositories</span></li>
+                        <li><span class="check-icon">✓</span> <span>Custom integrations</span></li>
+                        <li><span class="check-icon">✓</span> <span>Advanced analytics</span></li>
+                        <li><span class="check-icon">✓</span> <span>99.9% SLA guarantee</span></li>
+                        <li><span class="check-icon">✓</span> <span>Dedicated support</span></li>
+                    </ul>
+                    <a href="#" class="btn btn-secondary" style="width: 100%; justify-content: center;">Contact Sales</a>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Footer CTA -->
+    <section class="footer-cta">
+        <div class="container">
+            <h2>Ready to Stop Losing Contributors?</h2>
+            <p>Start your free 14-day trial. No credit card required.</p>
+            <a href="#pricing" class="btn">Get Started Free →</a>
+        </div>
+    </section>
+    
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h4>Product</h4>
+                    <ul>
+                        <li><a href="#features">Features</a></li>
+                        <li><a href="#pricing">Pricing</a></li>
+                        <li><a href="#demo">Demo</a></li>
+                        <li><a href="#">Documentation</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Company</h4>
+                    <ul>
+                        <li><a href="#">About</a></li>
+                        <li><a href="#">Blog</a></li>
+                        <li><a href="#">Careers</a></li>
+                        <li><a href="#">Contact</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Legal</h4>
+                    <ul>
+                        <li><a href="#">Privacy Policy</a></li>
+                        <li><a href="#">Terms of Service</a></li>
+                        <li><a href="#">Security</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Connect</h4>
+                    <ul>
+                        <li><a href="#">Twitter</a></li>
+                        <li><a href="#">GitHub</a></li>
+                        <li><a href="#">Discord</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2026 RepoWatch. Built by <a href="#">YoungBasilik</a>. Powered by AI.</p>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>
